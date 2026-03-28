@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Hack Defender: Neon Grid</title>
+  <meta name="description" content="Fast neon cyber defense arcade game for mobile and desktop." />
+  <style>
+    :root{
+      --bg1:#050b17;--bg2:#0a1530;--bg3:#0f1e46;--panel:rgba(10,18,34,.82);--panel-border:rgba(255,255,255,.09);
+      --text:#eef7ff;--muted:#9ab0d8;--cyan:#67e8f9;--blue:#60a5fa;--violet:#c084fc;--pink:#f472b6;
+      --green:#86efac;--yellow:#fcd34d;--red:#fca5a5;--shadow:0 18px 44px rgba(0,0,0,.38);
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+    html,body{
+      margin:0;width:100%;height:100%;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:var(--text);
+      background:
+        radial-gradient(circle at 10% 12%, rgba(103,232,249,.12), transparent 20%),
+        radial-gradient(circle at 88% 18%, rgba(96,165,250,.14), transparent 18%),
+        radial-gradient(circle at 50% 100%, rgba(192,132,252,.10), transparent 30%),
+        linear-gradient(180deg,var(--bg1),var(--bg2),var(--bg3));
+    }
+    #app{position:relative;width:100%;height:100%;overflow:hidden}
+    canvas{display:block;width:100%;height:100%}
+    .top-ui{position:absolute;top:0;left:0;right:86px;z-index:20;padding:max(12px,env(safe-area-inset-top)) 12px 10px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .group{display:flex;gap:10px;flex-wrap:wrap}
+    .pill,.logo,.segment,.btn,.rail-card,.overlay-card{background:var(--panel);border:1px solid var(--panel-border);box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+    .logo{padding:12px 16px;border-radius:18px;font-weight:900;font-size:18px;letter-spacing:.3px;pointer-events:auto}
+    .logo span{color:var(--cyan)}
+    .pill{min-width:86px;padding:10px 14px;border-radius:22px;pointer-events:auto}
+    .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:3px}
+    .value{font-size:22px;font-weight:900;line-height:1}
+    .segment{display:flex;gap:8px;padding:6px;border-radius:999px;pointer-events:auto}
+    .segment button{border:none;background:transparent;color:var(--text);font-weight:800;padding:10px 14px;border-radius:999px;cursor:pointer}
+    .segment button.active{background:rgba(96,165,250,.22)}
+    .btn{border:none;border-radius:999px;padding:12px 16px;color:var(--text);font-weight:800;cursor:pointer;pointer-events:auto}
+    .btn.primary{background:linear-gradient(90deg,var(--cyan),var(--blue));color:#07101f}
+    .btn.warn{background:linear-gradient(90deg,var(--yellow),#fb923c);color:#2c1400}
+    .side-rail{position:absolute;top:0;right:0;width:78px;height:100%;z-index:18;border-left:1px solid rgba(255,255,255,.06);background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.015));pointer-events:none}
+    .rail-stack{position:absolute;inset:12px 8px 12px 8px;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+    .rail-card{border-radius:16px;padding:10px 6px;text-align:center}
+    .status{font-size:12px;font-weight:800;line-height:1.35}
+    .status.good{color:var(--green)} .status.bad{color:var(--red)} .status.level{color:var(--yellow)}
+    .leaderboard .title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;font-weight:700;margin-bottom:6px}
+    .leaderboard .scores{font-size:12px;line-height:1.6}
+    .pulse-ring{position:absolute;border:3px solid rgba(255,255,255,.55);border-radius:999px;pointer-events:none;z-index:14;opacity:0;transform:translate(-50%,-50%) scale(.5)}
+    .toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:24;padding:10px 16px;border-radius:999px;background:rgba(8,14,28,.92);border:1px solid rgba(255,255,255,.08);box-shadow:var(--shadow);font-weight:800;opacity:0;transition:opacity .18s ease, transform .18s ease}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
+    .overlay{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;background:rgba(2,7,18,.58);backdrop-filter:blur(4px);padding:18px;z-index:40}
+    .hidden{display:none!important}
+    .overlay-card{width:min(100%,540px);padding:26px;border-radius:28px;text-align:center}
+    .overlay-card h1,.overlay-card h2{margin:0 0 10px;line-height:1}
+    .overlay-card h1{font-size:42px}.overlay-card h2{font-size:34px}.overlay-card p{margin:0 0 18px;color:var(--muted);line-height:1.6;font-size:15px}
+    .guide{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 18px}
+    .mini{background:rgba(255,255,255,.05);border:1px solid var(--panel-border);border-radius:18px;padding:14px}
+    .mini .small{font-size:12px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.7px;margin-bottom:6px}
+    .mini .big{font-size:18px;font-weight:900}
+    .actions{display:grid;gap:10px}.hero-score{font-size:62px;font-weight:900;line-height:1;margin:8px 0 16px}
+    @media (max-width:760px){
+      .top-ui{right:68px}.side-rail{width:62px}.pill{min-width:76px;padding:8px 12px}.value{font-size:20px}.logo{font-size:16px}
+      .overlay-card h1{font-size:34px}.overlay-card h2{font-size:28px}.hero-score{font-size:48px}.guide{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <canvas id="arena"></canvas>
+  <div class="top-ui" id="topUi">
+    <div class="row">
+      <div class="group">
+        <div class="logo">Hack Defender <span>Neon Grid</span></div>
+        <div class="segment" id="difficultySegment">
+          <button data-mode="easy">Easy</button>
+          <button data-mode="normal" class="active">Normal</button>
+          <button data-mode="hard">Hard</button>
+        </div>
+      </div>
+      <div class="group">
+        <button class="btn" id="soundBtn">🔊 Sound</button>
+        <button class="btn" id="pauseBtn">⏸ Pause</button>
+        <button class="btn" id="restartBtn">↻ Restart</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="group">
+        <div class="pill"><div class="label">Score</div><div class="value" id="scoreEl">0</div></div>
+        <div class="pill"><div class="label">Best</div><div class="value" id="bestEl">0</div></div>
+        <div class="pill"><div class="label">Combo</div><div class="value" id="comboEl">x1</div></div>
+      </div>
+      <div class="group">
+        <div class="pill"><div class="label">Level</div><div class="value" id="levelEl">1</div></div>
+        <div class="pill"><div class="label">Time</div><div class="value" id="timeEl">45</div></div>
+        <div class="pill"><div class="label">Daily</div><div class="value" id="dailyEl">30</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="side-rail">
+    <div class="rail-stack">
+      <div class="rail-card status" id="statusEl">Ready</div>
+      <div class="rail-card leaderboard">
+        <div class="title">Top 5</div>
+        <div class="scores" id="leaderboardEl">#1 0</div>
+      </div>
+    </div>
+  </div>
+  <div class="pulse-ring hidden" id="pulseRing"></div>
+  <div class="toast" id="toastEl">Level Up!</div>
+
+  <div class="overlay" id="startOverlay">
+    <div class="overlay-card">
+      <h1>Hack Defender Neon Grid</h1>
+      <p>Tap the red hostile nodes before they breach the system. Avoid the safe blue nodes, build combos, and survive the cyber storm.</p>
+      <div class="guide">
+        <div class="mini"><div class="small">Desktop</div><div class="big">Click hostile nodes</div></div>
+        <div class="mini"><div class="small">Mobile</div><div class="big">Tap hostile nodes</div></div>
+      </div>
+      <div class="actions"><button class="btn primary" id="startBtn">▶ Start Defense</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="pauseOverlay">
+    <div class="overlay-card">
+      <h2>Paused</h2>
+      <p>Resume when you are ready.</p>
+      <div class="actions"><button class="btn primary" id="resumeBtn">Resume</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="overlay-card">
+      <div id="resultIcon" style="font-size:58px;margin-bottom:8px;">🛡️</div>
+      <h2 id="resultTitleEl">Defense Complete</h2>
+      <div class="hero-score" id="finalScoreEl">0</div>
+      <p id="resultEl">Great run. Upgrade your reflexes and beat your best score.</p>
+      <div class="actions">
+        <button class="btn primary" id="retryBtn">Play Again</button>
+        <button class="btn warn" id="continueBtn">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Placeholder GameDistribution adapter until you have a valid gameId.
+const GDBridge = {
+  gameplayStart(){},
+  gameplayStop(){},
+  showRewarded(onDone){ if (typeof onDone === 'function') onDone(); }
+};
+
+const MODES = {
+  easy:   { time: 55, breachStep: 0.18, spawnBase: 1.05 },
+  normal: { time: 45, breachStep: 0.22, spawnBase: 0.88 },
+  hard:   { time: 36, breachStep: 0.26, spawnBase: 0.72 }
+};
+
+const canvas = document.getElementById('arena');
+const ctx = canvas.getContext('2d');
+const topUi = document.getElementById('topUi');
+const scoreEl = document.getElementById('scoreEl');
+const bestEl = document.getElementById('bestEl');
+const comboEl = document.getElementById('comboEl');
+const levelEl = document.getElementById('levelEl');
+const timeEl = document.getElementById('timeEl');
+const dailyEl = document.getElementById('dailyEl');
+const leaderboardEl = document.getElementById('leaderboardEl');
+const statusEl = document.getElementById('statusEl');
+const pulseRing = document.getElementById('pulseRing');
+const toastEl = document.getElementById('toastEl');
+const soundBtn = document.getElementById('soundBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const restartBtn = document.getElementById('restartBtn');
+const startBtn = document.getElementById('startBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+const retryBtn = document.getElementById('retryBtn');
+const continueBtn = document.getElementById('continueBtn');
+const startOverlay = document.getElementById('startOverlay');
+const pauseOverlay = document.getElementById('pauseOverlay');
+const gameOverOverlay = document.getElementById('gameOverOverlay');
+const finalScoreEl = document.getElementById('finalScoreEl');
+const resultTitleEl = document.getElementById('resultTitleEl');
+const resultIcon = document.getElementById('resultIcon');
+const resultEl = document.getElementById('resultEl');
+const difficultySegment = document.getElementById('difficultySegment');
+
+let dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+let width = 0, height = 0;
+let playMinY = 0, playMaxX = 0;
+let lastFrame = 0, anim = 0;
+let running = false, paused = false, soundOn = true, audioCtx = null;
+let score = 0, combo = 1, level = 1, timeLeft = 45, currentMode = 'normal';
+let best = Number(localStorage.getItem('hdng_best') || 0);
+let leaderboard = JSON.parse(localStorage.getItem('hdng_scores') || '[]');
+let dailyTarget = 30;
+let nextSpawn = 0.0, spawnTimer = 0.0, shakeTime = 0.0, shakeStrength = 0.0;
+
+const threats = [];
+const particles = [];
+
+function makeDailyTarget(){
+  const day = Math.floor(Date.now()/86400000);
+  const savedDay = localStorage.getItem('hdng_day');
+  if (String(day) !== savedDay) {
+    localStorage.setItem('hdng_day', String(day));
+    localStorage.setItem('hdng_daily', String(24 + (day % 23)));
+  }
+  dailyTarget = Number(localStorage.getItem('hdng_daily') || 30);
+  dailyEl.textContent = dailyTarget;
+}
+function updateLeaderboard(){
+  leaderboardEl.innerHTML = leaderboard.length ? leaderboard.slice(0,5).map((s,i)=>`#${i+1} ${s}`).join('<br>') : '#1 0';
+}
+function saveScoreLocal(v){
+  if (v > best) { best = v; localStorage.setItem('hdng_best', String(best)); }
+  leaderboard.push(v);
+  leaderboard.sort((a,b)=>b-a);
+  leaderboard = leaderboard.slice(0,5);
+  localStorage.setItem('hdng_scores', JSON.stringify(leaderboard));
+  updateLeaderboard();
+}
+function resizeCanvas(){
+  width = innerWidth; height = innerHeight;
+  canvas.width = Math.floor(width * dpr); canvas.height = Math.floor(height * dpr);
+  canvas.style.width = width + 'px'; canvas.style.height = height + 'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const uiRect = topUi.getBoundingClientRect();
+  playMinY = uiRect.bottom + 18;
+  playMaxX = innerWidth - 86 - 14;
+}
+function initAudio(){
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+}
+function beep(freq, duration, type='sine', volume=0.06){
+  if (!soundOn) return;
+  initAudio();
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(volume, audioCtx.currentTime + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + duration);
+}
+function hitSound(){ beep(860,0.05,'triangle',0.08); setTimeout(()=>beep(1120,0.06,'triangle',0.06),35); }
+function missSound(){ beep(180,0.16,'sawtooth',0.06); }
+function safeTapSound(){ beep(240,0.06,'square',0.04); }
+function levelSound(){ beep(900,0.05,'triangle',0.08); setTimeout(()=>beep(1200,0.07,'triangle',0.07),40); }
+function startSound(){ beep(540,0.06,'triangle',0.06); setTimeout(()=>beep(760,0.07,'triangle',0.05),50); }
+
+function setStatus(text, kind='good'){
+  statusEl.textContent = text;
+  statusEl.className = 'rail-card status ' + kind;
+}
+function showToast(text){
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>toastEl.classList.remove('show'), 480);
+}
+function pulseAt(x,y,color){
+  pulseRing.style.left = x + 'px'; pulseRing.style.top = y + 'px';
+  pulseRing.style.width = '18px'; pulseRing.style.height = '18px';
+  pulseRing.style.borderColor = color; pulseRing.classList.remove('hidden');
+  pulseRing.style.opacity = '0.95'; pulseRing.style.transform = 'translate(-50%,-50%) scale(.6)';
+  const start = performance.now();
+  function step(ts){
+    const t = Math.min(1, (ts - start) / 180);
+    pulseRing.style.opacity = String(0.95 * (1 - t));
+    pulseRing.style.transform = `translate(-50%,-50%) scale(${0.6 + t * 1.8})`;
+    if (t < 1) requestAnimationFrame(step); else pulseRing.classList.add('hidden');
+  }
+  requestAnimationFrame(step);
+}
+function addBurst(x,y,color,count=14){
+  for(let i=0;i<count;i++){
+    const angle=(Math.PI*2*i)/count + Math.random()*0.3;
+    const speed=70 + Math.random()*180;
+    particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:0.35+Math.random()*0.25,maxLife:0.6,color,size:2+Math.random()*4});
+  }
+}
+function spawnThreat(){
+  const cols = Math.max(4, Math.floor((playMaxX - 40) / 110));
+  const rows = Math.max(3, Math.floor((height - playMinY - 40) / 120));
+  const col = Math.floor(Math.random() * cols);
+  const row = Math.floor(Math.random() * rows);
+  const cellW = (playMaxX - 40) / cols;
+  const cellH = Math.max(80, (height - playMinY - 40) / rows);
+  const x = 20 + cellW * col + cellW * 0.5;
+  const y = playMinY + 20 + cellH * row + cellH * 0.5;
+  const hostile = Math.random() > 0.28;
+  threats.push({
+    x, y,
+    radius: hostile ? 24 + Math.random()*12 : 20 + Math.random()*10,
+    hostile, life: 0,
+    breach: 1.05 + Math.random()*0.35,
+    pulse: Math.random()*Math.PI*2
+  });
+}
+function updateHud(){
+  scoreEl.textContent = score; bestEl.textContent = best; comboEl.textContent = 'x' + combo;
+  levelEl.textContent = level; timeEl.textContent = Math.max(0, Math.ceil(timeLeft));
+}
+function startGame(){
+  const cfg = MODES[currentMode];
+  initAudio(); startSound();
+  score = 0; combo = 1; level = 1; timeLeft = cfg.time;
+  nextSpawn = cfg.spawnBase; spawnTimer = 0; threats.length = 0; particles.length = 0;
+  running = true; paused = false; setStatus('Ready', 'good'); updateHud();
+  startOverlay.classList.add('hidden'); pauseOverlay.classList.add('hidden'); gameOverOverlay.classList.add('hidden');
+  lastFrame = performance.now(); cancelAnimationFrame(anim); anim = requestAnimationFrame(loop); GDBridge.gameplayStart();
+}
+function endGame(){
+  running = false; paused = false; cancelAnimationFrame(anim); GDBridge.gameplayStop();
+  saveScoreLocal(score); updateHud(); finalScoreEl.textContent = score;
+  if (score >= dailyTarget) { resultTitleEl.textContent = 'Daily Challenge Complete'; resultIcon.textContent = '👑'; resultEl.textContent = 'You beat today’s target. Neon network secured.'; }
+  else if (score >= 50) { resultTitleEl.textContent = 'Elite Firewall'; resultIcon.textContent = '🛡️'; resultEl.textContent = 'Exceptional defense. Your reflexes are razor sharp.'; }
+  else if (score >= 25) { resultTitleEl.textContent = 'Strong Defense'; resultIcon.textContent = '🏆'; resultEl.textContent = 'Good run. Push higher and clear the daily target.'; }
+  else { resultTitleEl.textContent = 'Defense Complete'; resultIcon.textContent = '🎯'; resultEl.textContent = 'Good start. Try again and build a bigger combo.'; }
+  gameOverOverlay.classList.remove('hidden');
+}
+function pauseGame(){ if (!running) return; running = false; paused = true; cancelAnimationFrame(anim); pauseOverlay.classList.remove('hidden'); GDBridge.gameplayStop(); }
+function resumeGame(){ if (!paused) return; paused = false; running = true; pauseOverlay.classList.add('hidden'); lastFrame = performance.now(); anim = requestAnimationFrame(loop); GDBridge.gameplayStart(); }
+function requestContinue(){ continueBtn.disabled = true; continueBtn.textContent = 'Loading...'; GDBridge.showRewarded(()=>{ continueBtn.disabled = false; continueBtn.textContent = 'Continue'; gameOverOverlay.classList.add('hidden'); timeLeft = Math.max(8, MODES[currentMode].time * 0.35); combo = Math.max(1, Math.floor(combo * 0.5)); running = true; paused = false; lastFrame = performance.now(); anim = requestAnimationFrame(loop); GDBridge.gameplayStart(); }); }
+function shake(amount){ shakeTime = 0.18; shakeStrength = amount; }
+function hitThreat(t,x,y){
+  score += combo; combo += 1; timeLeft += Math.min(1.0, 0.18 + combo * 0.02);
+  hitSound(); pulseAt(x,y,'rgba(103,232,249,.95)'); setStatus('Threat down','good'); addBurst(t.x,t.y,'rgba(103,232,249,1)',16); shake(3);
+  const idx = threats.indexOf(t); if (idx >= 0) threats.splice(idx,1);
+  const newLevel = Math.floor(score / 18) + 1;
+  if (newLevel > level) { level = newLevel; nextSpawn = Math.max(0.28, nextSpawn - 0.05); timeLeft += 3; levelSound(); showToast('Level ' + level); setStatus('Level up','level'); }
+  updateHud();
+}
+function tapSafe(t,x,y){
+  combo = 1; timeLeft = Math.max(0, timeLeft - 1.5); safeTapSound(); pulseAt(x,y,'rgba(244,114,182,.9)'); setStatus('Safe node!','bad'); addBurst(t.x,t.y,'rgba(244,114,182,1)',10); shake(2.2); updateHud(); if (timeLeft <= 0) endGame();
+}
+function missAll(x,y){
+  combo = 1; timeLeft = Math.max(0, timeLeft - 1.0); missSound(); pulseAt(x,y,'rgba(252,165,165,.95)'); setStatus('Miss','bad'); shake(1.5); updateHud(); if (timeLeft <= 0) endGame();
+}
+function pressAt(clientX,clientY){
+  if (!running) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = clientX - rect.left, y = clientY - rect.top;
+  for (let i = threats.length - 1; i >= 0; i--) {
+    const t = threats[i];
+    if (Math.hypot(x - t.x, y - t.y) <= t.radius + 8) {
+      if (t.hostile) hitThreat(t,x,y); else tapSafe(t,x,y);
+      return;
+    }
+  }
+  missAll(x,y);
+}
+function updateThreats(dt){
+  const cfg = MODES[currentMode];
+  spawnTimer += dt;
+  if (spawnTimer >= nextSpawn) { spawnTimer = 0; spawnThreat(); }
+  for (let i = threats.length - 1; i >= 0; i--) {
+    const t = threats[i];
+    t.life += dt * cfg.breachStep;
+    t.pulse += dt * 5.5;
+    if (t.life >= t.breach) {
+      if (t.hostile) {
+        timeLeft = Math.max(0, timeLeft - 3.2); combo = 1; setStatus('Breach!','bad'); shake(5); addBurst(t.x,t.y,'rgba(252,165,165,1)',18);
+      }
+      threats.splice(i,1); updateHud(); if (timeLeft <= 0) { endGame(); return; }
+    }
+  }
+}
+function updateParticles(dt){
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i,1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98;
+  }
+}
+function drawGrid(){
+  ctx.save(); ctx.globalAlpha = 0.08; ctx.strokeStyle = '#ffffff'; const gap = 36;
+  for (let x = 0; x <= playMaxX; x += gap) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,height); ctx.stroke(); }
+  for (let y = 0; y <= height; y += gap) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(playMaxX,y); ctx.stroke(); }
+  ctx.restore();
+}
+function drawThreats(){
+  for (const t of threats) {
+    const p = 1 + Math.sin(t.pulse) * 0.06;
+    const r = t.radius * p;
+    const progress = Math.min(1, t.life / t.breach);
+    const hue = t.hostile ? 355 : 190;
+    const glow = t.hostile ? 'rgba(248,113,113,.9)' : 'rgba(103,232,249,.8)';
+    ctx.save(); ctx.shadowBlur = 26; ctx.shadowColor = glow; ctx.fillStyle = t.hostile ? `hsla(${hue},100%,65%,1)` : `hsla(${hue},100%,72%,1)`; ctx.beginPath(); ctx.arc(t.x,t.y,r,0,Math.PI*2); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(t.x,t.y,r+7,0,Math.PI*2); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.strokeStyle = t.hostile ? 'rgba(252,165,165,.95)' : 'rgba(103,232,249,.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(t.x,t.y,r+16,-Math.PI/2,-Math.PI/2+Math.PI*2*progress); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.fillText(t.hostile ? 'THREAT' : 'SAFE', t.x, t.y + 4); ctx.restore();
+  }
+}
+function drawParticles(){
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function draw(){
+  ctx.save();
+  if (shakeTime > 0) {
+    const sx = (Math.random() * 2 - 1) * shakeStrength;
+    const sy = (Math.random() * 2 - 1) * shakeStrength;
+    ctx.translate(sx, sy);
+  }
+  ctx.clearRect(-12, -12, width + 24, height + 24);
+  drawGrid(); drawParticles(); drawThreats(); ctx.restore();
+}
+function loop(ts){
+  if (!running) return;
+  const dt = Math.min(0.032, (ts - lastFrame) / 1000 || 0.016);
+  lastFrame = ts;
+  timeLeft -= dt; shakeTime = Math.max(0, shakeTime - dt); if (shakeTime <= 0) shakeStrength = 0;
+  if (timeLeft <= 0) { timeLeft = 0; updateHud(); endGame(); return; }
+  updateThreats(dt); updateParticles(dt); updateHud(); draw(); anim = requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); pressAt(e.clientX, e.clientY); });
+difficultySegment.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-mode]'); if (!btn) return;
+  difficultySegment.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); currentMode = btn.dataset.mode;
+});
+soundBtn.addEventListener('click', ()=>{ soundOn = !soundOn; soundBtn.textContent = soundOn ? '🔊 Sound' : '🔈 Sound'; if (soundOn) beep(620,0.06,'triangle',0.05); });
+pauseBtn.addEventListener('click', ()=>{ if (running) pauseGame(); else if (paused) resumeGame(); });
+restartBtn.addEventListener('click', startGame);
+startBtn.addEventListener('click', startGame);
+resumeBtn.addEventListener('click', resumeGame);
+retryBtn.addEventListener('click', startGame);
+continueBtn.addEventListener('click', requestContinue);
+document.addEventListener('visibilitychange', ()=>{ if (document.hidden && running) pauseGame(); });
+window.addEventListener('resize', ()=>{ resizeCanvas(); draw(); });
+
+makeDailyTarget();
+updateLeaderboard();
+bestEl.textContent = best;
+resizeCanvas();
+updateHud();
+setStatus('Ready','good');
+draw();
+</script>
+</body>
+</html>
